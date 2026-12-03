@@ -1,6 +1,6 @@
 //! Task Manager
 //!
-//! Task management inspired by Linux Mint's task manager and Omarchy's
+//! Task management SigmaOS-native component's task manager and Omarchy's
 //! task utilities, supporting process listing, filtering, and termination.
 
 use std::collections::HashMap;

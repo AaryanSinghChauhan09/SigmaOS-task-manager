@@ -1,6 +1,6 @@
 //! SigmaTaskManager - Task Management System
 //!
-//! Provides comprehensive task management inspired by Linux process management.
+//! Provides comprehensive task management SigmaOS-native component
 //! Supports task creation, scheduling, and resource monitoring.
 
 
