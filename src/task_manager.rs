@@ -15,7 +15,7 @@ pub enum TaskProcessState {
 }
 
 impl TaskProcessState {
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn from_name(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "running" => Some(TaskProcessState::Running),
             "sleeping" => Some(TaskProcessState::Sleeping),
@@ -287,11 +287,11 @@ mod tests {
     #[test]
     fn test_process_state_from_str() {
         assert_eq!(
-            TaskProcessState::from_str("running"),
+            TaskProcessState::from_name("running"),
             Some(TaskProcessState::Running)
         );
         assert_eq!(
-            TaskProcessState::from_str("sleeping"),
+            TaskProcessState::from_name("sleeping"),
             Some(TaskProcessState::Sleeping)
         );
     }
@@ -320,21 +320,21 @@ mod tests {
     fn test_list_by_state() {
         let manager = ProcessTaskManager::new();
         let running = manager.list_by_state(TaskProcessState::Running);
-        assert!(running.len() > 0);
+        assert!(!running.is_empty());
     }
 
     #[test]
     fn test_list_by_user() {
         let manager = ProcessTaskManager::new();
         let user = manager.list_by_user("user");
-        assert!(user.len() > 0);
+        assert!(!user.is_empty());
     }
 
     #[test]
     fn test_search() {
         let manager = ProcessTaskManager::new();
         let results = manager.search("sigma");
-        assert!(results.len() > 0);
+        assert!(!results.is_empty());
     }
 
     #[test]

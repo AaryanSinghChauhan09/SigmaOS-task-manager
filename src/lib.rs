@@ -8,8 +8,8 @@
 
 pub mod sigmataskmanager;
 
-use std::fmt;
 use std::collections::BTreeMap;
+use std::fmt;
 
 /// Errors for `RegistryError` operations. Fail-fast: invalid input is rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +20,10 @@ pub enum RegistryError {
     NotFound(String),
     /// Registration key must not be empty
     EmptyKey,
+    /// Underlying I/O failure (message form to keep the error Eq).
+    Io(String),
+    /// Malformed store line (1-based).
+    CorruptLine(usize),
 }
 
 impl fmt::Display for RegistryError {
@@ -28,6 +32,8 @@ impl fmt::Display for RegistryError {
             Self::Duplicate(x) => write!(f, "an entry with this key is already registered: {x}"),
             Self::NotFound(x) => write!(f, "no entry exists for the requested key: {x}"),
             Self::EmptyKey => write!(f, "registration key must not be empty"),
+            Self::Io(e) => write!(f, "io error: {e}"),
+            Self::CorruptLine(n) => write!(f, "corrupt store line {n}"),
         }
     }
 }
@@ -42,13 +48,23 @@ pub struct Registry {
 
 impl Registry {
     /// Empty registry.
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Register `key -> value`. Fails on empty key or duplicate.
-    pub fn register(&mut self, key: impl Into<String>, value: impl Into<String>) -> Result<(), RegistryError> {
+    pub fn register(
+        &mut self,
+        key: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<(), RegistryError> {
         let key = key.into();
-        if key.trim().is_empty() { return Err(RegistryError::EmptyKey); }
-        if self.items.contains_key(&key) { return Err(RegistryError::Duplicate(key)); }
+        if key.trim().is_empty() {
+            return Err(RegistryError::EmptyKey);
+        }
+        if self.items.contains_key(&key) {
+            return Err(RegistryError::Duplicate(key));
+        }
         self.items.insert(key, value.into());
         Ok(())
     }
@@ -60,14 +76,58 @@ impl Registry {
 
     /// Remove an entry; fails if absent.
     pub fn remove(&mut self, key: &str) -> Result<String, RegistryError> {
-        self.items.remove(key).ok_or_else(|| RegistryError::NotFound(key.to_string()))
+        self.items
+            .remove(key)
+            .ok_or_else(|| RegistryError::NotFound(key.to_string()))
     }
 
     /// Number of entries.
-    pub fn len(&self) -> usize { self.items.len() }
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
 
     /// Whether the registry is empty.
-    pub fn is_empty(&self) -> bool { self.items.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+    /// Iterate all entries in key-sorted order.
+    pub fn entries(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.items.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
+    /// Persist entries to `path` as tab-separated text.
+    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let mut out = String::new();
+        for (k, v) in &self.items {
+            out.push_str(&format!(
+                "{}\t{}\n",
+                k.replace('\t', " "),
+                v.replace('\t', " ")
+            ));
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, out)
+    }
+
+    /// Load entries written by `save_to`; missing file yields empty registry.
+    pub fn load_from(path: &std::path::Path) -> Result<Self, RegistryError> {
+        let mut r = Self::new();
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(r),
+            Err(e) => return Err(RegistryError::Io(e.to_string())),
+        };
+        for (n, line) in text.lines().enumerate() {
+            let (k, v) = line
+                .split_once('\t')
+                .ok_or(RegistryError::CorruptLine(n + 1))?;
+            r.register(k, v)
+                .map_err(|_| RegistryError::CorruptLine(n + 1))?;
+        }
+        Ok(r)
+    }
 }
 
 #[cfg(test)]
@@ -92,19 +152,27 @@ mod tests {
     fn duplicate_key_fails() {
         let mut r = Registry::new();
         r.register("x", "1").unwrap();
-        assert!(matches!(r.register("x", "2"), Err(RegistryError::Duplicate(_))));
+        assert!(matches!(
+            r.register("x", "2"),
+            Err(RegistryError::Duplicate(_))
+        ));
     }
 
     #[test]
     fn remove_missing_fails() {
-        assert!(matches!(Registry::new().remove("nope"), Err(RegistryError::NotFound(_))));
+        assert!(matches!(
+            Registry::new().remove("nope"),
+            Err(RegistryError::NotFound(_))
+        ));
     }
 
     #[test]
     fn empty_key_fails() {
-        assert_eq!(Registry::new().register("  ", "v"), Err(RegistryError::EmptyKey));
+        assert_eq!(
+            Registry::new().register("  ", "v"),
+            Err(RegistryError::EmptyKey)
+        );
     }
-
 }
 
 /// Backwards-compatible component handle (kept for existing callers/tests).
@@ -116,7 +184,9 @@ pub struct Component {
 impl Component {
     /// Create the component handle.
     pub fn new() -> Self {
-        Self { name: "SigmaOS Component" }
+        Self {
+            name: "SigmaOS Component",
+        }
     }
 
     /// Component label.
@@ -165,7 +235,10 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { max_tasks: 1024, enable_logging: true }
+        Self {
+            max_tasks: 1024,
+            enable_logging: true,
+        }
     }
 }
 
@@ -198,47 +271,74 @@ pub struct Service {
 impl Service {
     /// Create a service from validated configuration.
     pub fn new(config: Config) -> Self {
-        Self { config, running: false, next_task_id: 1, tasks: BTreeMap::new() }
+        Self {
+            config,
+            running: false,
+            next_task_id: 1,
+            tasks: BTreeMap::new(),
+        }
     }
 
     /// Whether the service is currently running.
-    pub fn is_running(&self) -> bool { self.running }
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
 
     /// Number of tracked tasks.
-    pub fn task_count(&self) -> usize { self.tasks.len() }
+    pub fn task_count(&self) -> usize {
+        self.tasks.len()
+    }
 
     /// Start the service. Fails fast if already running.
     pub fn start(&mut self) -> Result<(), TaskManagerError> {
         self.config.process()?;
-        if self.running { return Err(TaskManagerError::AlreadyRunning); }
+        if self.running {
+            return Err(TaskManagerError::AlreadyRunning);
+        }
         self.running = true;
         Ok(())
     }
 
     /// Stop the service. Fails fast if not running.
     pub fn stop(&mut self) -> Result<(), TaskManagerError> {
-        if !self.running { return Err(TaskManagerError::NotRunning); }
+        if !self.running {
+            return Err(TaskManagerError::NotRunning);
+        }
         self.running = false;
         Ok(())
     }
 
     /// Spawn a named task. Requires the service to be running.
     pub fn spawn(&mut self, name: impl Into<String>) -> Result<u64, TaskManagerError> {
-        if !self.running { return Err(TaskManagerError::NotRunning); }
+        if !self.running {
+            return Err(TaskManagerError::NotRunning);
+        }
         if self.tasks.len() >= self.config.max_tasks {
             return Err(TaskManagerError::InvalidConfig("task table full"));
         }
         let id = self.next_task_id;
         self.next_task_id += 1;
-        self.tasks.insert(id, Task { id, name: name.into(), running: true });
+        self.tasks.insert(
+            id,
+            Task {
+                id,
+                name: name.into(),
+                running: true,
+            },
+        );
         Ok(id)
     }
 
     /// Stop a task by id. Requires the service to be running.
     pub fn kill(&mut self, id: u64) -> Result<(), TaskManagerError> {
-        if !self.running { return Err(TaskManagerError::NotRunning); }
+        if !self.running {
+            return Err(TaskManagerError::NotRunning);
+        }
         match self.tasks.get_mut(&id) {
-            Some(t) => { t.running = false; Ok(()) }
+            Some(t) => {
+                t.running = false;
+                Ok(())
+            }
             None => Err(TaskManagerError::TaskNotFound(id)),
         }
     }
@@ -272,12 +372,15 @@ mod service_tests {
         let id = s.spawn("worker").unwrap();
         assert_eq!(s.task_count(), 1);
         s.kill(id).unwrap();
-        assert_eq!(s.tasks.get(&id).unwrap().running, false);
+        assert!(!s.tasks.get(&id).unwrap().running);
     }
 
     #[test]
     fn zero_max_tasks_rejected() {
-        let cfg = Config { max_tasks: 0, enable_logging: false };
+        let cfg = Config {
+            max_tasks: 0,
+            enable_logging: false,
+        };
         assert!(cfg.process().is_err());
     }
 }
