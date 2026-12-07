@@ -1,4 +1,4 @@
-use sigmaos_component::{Config, Service};
+use sigmaos_task_manager::{Config, Service};
 
 #[test]
 fn config_processes() {

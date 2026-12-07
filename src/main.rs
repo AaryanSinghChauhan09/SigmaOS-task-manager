@@ -6,7 +6,7 @@
 //! Store: `--store PATH`, `$SIGMAOS_TASK_MANAGER_STORE`, else
 //! `$XDG_STATE_HOME/sigmaos/task-manager.db`.
 
-use sigmaos_component::Registry;
+use sigmaos_task_manager::Registry;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
