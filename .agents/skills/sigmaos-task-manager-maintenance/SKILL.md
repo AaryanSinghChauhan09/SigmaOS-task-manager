@@ -1,6 +1,6 @@
 ---
 name: sigmaos-task-manager-maintenance
-description: Maintain SigmaOS-task-manager (system): Task manager component for SigmaOS
+description: "Maintain SigmaOS-task-manager (system): Task manager component for SigmaOS"
 ---
 
 # SigmaOS-task-manager Maintenance & Parity Skill
