@@ -3,7 +3,7 @@ name = "SigmaOS-task-manager"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Task manager component for SigmaOS"
+description = "Desktop task/process manager model"
 upstream = []
 
 [contract]
