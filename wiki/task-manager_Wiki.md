@@ -1,6 +1,6 @@
 # SigmaOS-task-manager Component Wiki
 
-Task manager component for SigmaOS
+Desktop task/process manager model
 
 ## Component contract
 
