@@ -7,7 +7,7 @@ description = "Desktop task/process manager model"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-task-manager"]
 depends_on = ["SigmaOS-system"]
 
 [maturity]
