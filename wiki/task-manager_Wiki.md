@@ -4,7 +4,7 @@ Desktop task/process manager model
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-task-manager`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
