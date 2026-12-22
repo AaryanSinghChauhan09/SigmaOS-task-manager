@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Task manager component for SigmaOS
+- **Description:** Desktop task/process manager model
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-task-manager` · Version `0.1.0` · Kind `sysadmin` · Category `System Services`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

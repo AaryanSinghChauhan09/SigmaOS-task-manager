@@ -1,6 +1,6 @@
 # SigmaOS-task-manager
 
-- **Description:** Task manager component for SigmaOS
+- **Description:** Desktop task/process manager model
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 4 source file(s), ~1181 non-empty LOC
 - **Tests:** `tests/` present
